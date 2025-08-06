@@ -1,0 +1,193 @@
+* in other than the C drive
+Step 1 :- 
+    * mkdir mern-course-registration
+    * cd mern-course-registration
+    * dir
+
+Step 2 :-
+    * mkdir backend
+    * mkdir frontend
+    * cd backend
+    * npm init -y // (npm :- Node Package Manager) initialize Node.js in backend
+    * npm install express mongoose cors dontenv // install backend dependencies
+
+    * backend structure
+        - package.json
+        - server.js
+        - .env
+        - models // After using next command
+            = Course.js // We have to create manually
+        - routes // After using next command
+            = courseRoutes.js // We have to create manually
+    
+    * \backend> mkdir models routes
+    *create file as .env in backend itself
+        - PORT=5000
+        - MONGO_URI=mongodb://127.0.0.1:27017/New_db
+
+    * In models/Course.js
+        --{
+                const mongoose = require('mongoose');
+
+                const coursesSchema = new mongoose.Schema({
+                    code: {type: String, required: true, unique: true },
+                    name: {type: String, required: true},
+                    credits: {type: Number,required: true}
+                });
+
+                module.exports = mongoose.model('Course', courseSchema);
+        }--
+
+    * In routes/courseRoutes.js
+        --{
+                const express = require('express');
+                const router = express.Router();
+                const Course = require('../models/Course');
+
+                // For Post
+                router.post('/', async (req, res) => {
+                    try {
+                        const course = new Course(req.body);
+                        await course.save();
+                        res.status(201).json(course);
+                    }
+                    catch(err) {
+                        res.status(400).json({error:err.message});
+                    }
+                });
+
+                // For Get
+                router.get('/', async (req, res) => {
+                    const courses = await Course.find();
+                    res.json(courses);
+                });
+
+                // For Update
+                router.put('/:id', async (req, res) => {
+                    try {
+                        const update = await Course.findByIdAndUpdate(req.params.id, req.body, {new: true});
+                        res.json(update);
+                    }
+                    catch (err) {
+                        res.status(400).json({error: err.message});
+                    }
+                });
+
+                // For Delete
+                router.delete('/:id', async (req, res) => {
+                    try {
+                        await Course.findByIdAndDelete(req.params.id);
+                        res.json({message: 'Deleted Successfully'});
+                    }
+                    catch (err) {
+                        res.status(400).json({error: err.message});
+                    }
+                });
+
+                // For Exporting the router
+                module.exports = router;
+        }--
+
+    * In backend/server.js
+        --{
+                const express = require('express');
+                const mongoose = require('mongoose');
+                const cors = require('cors');
+                require('dotenv').config();
+
+                const courseRoutes = require('./routes/courseRoutes');
+
+                const app = express();
+                app.use(cors());
+                app.use(express.json());
+
+                // app.use('/api/courses', courseRoutes);
+
+
+                mongoose.connect(process.env.MONGO_URI , {
+                useNewUrlParser: true,
+                useUnifiedTopology: true
+                })
+                .then(() => {
+                console.log('MongoDB connected');
+                app.listen(process.env.PORT,() => 
+                    console.log(`Server running on port ${process.env.PORT}`)
+                );
+                }).catch(err =>  console.error(err));
+        }--
+
+    * In backend/.env
+        --{
+                PORT=5000
+                MONGO_URI=mongodb://127.0.0.1:27017/New_db
+        }--
+    
+    * run in backend :- npm install dotenv
+    * run in backend :- node server.js
+
+
+Step 3 :- 
+
+    * cd frontend
+    * npx create-react-app@latest .
+    * npm install axios
+
+    * In frontend/src> mkdir components
+    
+    * In components
+        - CourseForm.js // Create a file manually
+        - CourseList.js // Create a file manually
+
+    * In frontend/App.js
+        - Clear All code
+
+        --{
+                import React, { useEffect , useState } from 'react';
+                import axios from 'axios';
+
+                import CourseForm from './components/CourseForm';
+
+                import CourseList from './components/CourseList';
+
+                function App() {
+                const [courses, setCourses] = useState([]);
+                const [editingCourse, setEditingCourse] = useState(null);
+
+                const fetchCourses = async () => {
+                    const res = await axios.get('https://localhost:5000/api/courses');
+                    setCourses(res.data);
+                };
+
+                useEffect(() => {
+                    fetchCourses();
+                }, []);
+
+                const handleSave = async (course) => {
+                    if (course._id) {
+                    await axios.put(`https://localhost:5000/api/courses/${course._id}`, course);
+                    }
+                    else {
+                    await axios.post('https://localhost:5000/api/courses', course);
+                    }
+                    fetchCourses();
+                    setEditingCourse(null);
+                };
+
+                const handleDelete = async (id) => {
+                    await axios.delete(`https://localhost:5000/api/courses/${id}`);
+                    fetchCourses();
+                }
+
+                return (
+                    <div className="App">
+                    <h1>Course Registration</h1>
+                    <CourseForm course={editingCourse} onSave={handleSave} />
+                    <CourseList courses={courses} onEdit={setEditingCourse} onDelete={handleDelete} />
+                    </div>
+                );
+                }
+
+                export default App;
+
+        }--
+
